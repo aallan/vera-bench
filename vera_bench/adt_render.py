@@ -70,16 +70,20 @@ def strip_comments(source: str, language: str) -> str:
     markers = _LINE_COMMENT.get(language, ("--", "//", "#"))
     out = []
     in_str: str | None = None
-    block = False
+    block_depth = 0
     i = 0
     n = len(source)
     while i < n:
         ch = source[i]
-        if block:
-            if source.startswith("*/", i):
+        if block_depth > 0:
+            if language == "buildlang" and source.startswith("/*", i):
                 out.append("  ")
                 i += 2
-                block = False
+                block_depth += 1
+            elif source.startswith("*/", i):
+                out.append("  ")
+                i += 2
+                block_depth = block_depth - 1 if language == "buildlang" else 0
             else:
                 out.append(" " if ch != "\n" else "\n")
                 i += 1
@@ -102,7 +106,7 @@ def strip_comments(source: str, language: str) -> str:
         if language in ("typescript", "buildlang") and source.startswith("/*", i):
             out.append("  ")
             i += 2
-            block = True
+            block_depth = 1
             continue
         if any(source.startswith(m, i) for m in markers):
             while i < n and source[i] != "\n":

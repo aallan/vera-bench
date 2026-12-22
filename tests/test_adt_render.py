@@ -879,3 +879,28 @@ class TestInterpolationSafety:
             _interpolation_safe("x${y}", "ailang")
         _interpolation_safe("plain", "aver")  # must not raise
         _interpolation_safe("a{b}", "python")  # not interpolated there
+
+
+def test_strip_comments_buildlang_nested_block_comments() -> None:
+    from vera_bench.adt_render import strip_comments
+
+    src = (
+        "/* outer /* nested enum Fake { Nil } */ still outer */\n"
+        'fn msg() -> String { "keep /* literal */ text" }\n'
+        "enum Tree { Leaf(i64), Node(Box<Tree>, Box<Tree>) }\n"
+    )
+    stripped = strip_comments(src, "buildlang")
+    assert len(stripped) == len(src)
+    assert "enum Fake" not in stripped
+    assert "still outer" not in stripped
+    assert '"keep /* literal */ text"' in stripped
+    assert "enum Tree" in stripped
+
+
+def test_strip_comments_typescript_stays_non_nested() -> None:
+    from vera_bench.adt_render import strip_comments
+
+    src = "/* outer /* inner */ const visible = 1;\n"
+    stripped = strip_comments(src, "typescript")
+    assert len(stripped) == len(src)
+    assert "const visible = 1;" in stripped

@@ -3499,3 +3499,19 @@ class TestBuildlangRunnerHelpers:
         assert ev["verify_pass"] is True
         assert ev["run_correct"] is True
         assert ev["tests_passed"] == 1
+
+
+def test_strip_buildlang_main_handles_nested_block_comments() -> None:
+    from vera_bench.runner import _strip_buildlang_main
+
+    code = (
+        "fn add(a: i64, b: i64) -> i64 { a + b }\n\n"
+        "fn main() {\n"
+        "    /* outer /* inner } */ still inside comment } */\n"
+        "    let x = add(1, 2);\n"
+        "}\n"
+    )
+    stripped = _strip_buildlang_main(code)
+    assert "fn add" in stripped
+    assert "fn main" not in stripped
+    assert "let x = add" not in stripped

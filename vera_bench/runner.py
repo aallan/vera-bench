@@ -1361,7 +1361,7 @@ def _strip_buildlang_main(code: str) -> str:
     depth = 0
     in_str = False
     in_line_comment = False
-    in_block_comment = False
+    block_comment_depth = 0
     i = brace_open
     while i < len(code):
         ch = code[i]
@@ -1369,9 +1369,13 @@ def _strip_buildlang_main(code: str) -> str:
         if in_line_comment:
             if ch == "\n":
                 in_line_comment = False
-        elif in_block_comment:
+        elif block_comment_depth > 0:
+            if ch == "/" and nxt == "*":
+                block_comment_depth += 1
+                i += 2
+                continue
             if ch == "*" and nxt == "/":
-                in_block_comment = False
+                block_comment_depth -= 1
                 i += 2
                 continue
         elif in_str:
@@ -1386,7 +1390,7 @@ def _strip_buildlang_main(code: str) -> str:
                 i += 2
                 continue
             if ch == "/" and nxt == "*":
-                in_block_comment = True
+                block_comment_depth = 1
                 i += 2
                 continue
             if ch == '"':
