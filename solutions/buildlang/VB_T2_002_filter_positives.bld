@@ -1,0 +1,37 @@
+// VB-T2-002: Filter Positives
+fn filter_positives(arr: Vec<i64>) -> Vec<i64> {
+    let mut out: Vec<i64> = Vec::new();
+    let mut i: usize = 0;
+    while i < arr.len() {
+        if arr[i] > 0 {
+            out.push(arr[i]);
+        }
+        i = i + 1;
+    }
+    out
+}
+
+fn fmt_vec(xs: Vec<i64>) -> str {
+    let mut s = "[";
+    let mut i: usize = 0;
+    while i < xs.len() {
+        if i > 0 { s = s + ", "; }
+        s = s + format!("{}", xs[i]);
+        i = i + 1;
+    }
+    s + "]"
+}
+
+fn main() ~ Console {
+    let mut v0: Vec<i64> = Vec::new();
+    v0.push(1); v0.push(-2); v0.push(3);
+    println!("{}", fmt_vec(filter_positives(v0)));
+    let v1: Vec<i64> = Vec::new();
+    println!("{}", fmt_vec(filter_positives(v1)));
+    let mut v2: Vec<i64> = Vec::new();
+    v2.push(-1); v2.push(-2);
+    println!("{}", fmt_vec(filter_positives(v2)));
+    let mut v3: Vec<i64> = Vec::new();
+    v3.push(0); v3.push(1);
+    println!("{}", fmt_vec(filter_positives(v3)));
+}

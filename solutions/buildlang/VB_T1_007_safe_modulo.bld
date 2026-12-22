@@ -1,0 +1,13 @@
+// VB-T1-007: Safe Modulo
+fn safe_modulo(a: i64, b: i64) -> i64
+    requires(b != 0)
+{
+    a % b
+}
+
+fn main() ~ Console {
+    println!("{}", safe_modulo(10, 3));
+    println!("{}", safe_modulo(7, 2));
+    println!("{}", safe_modulo(6, 3));
+    println!("{}", safe_modulo(5, 7));
+}

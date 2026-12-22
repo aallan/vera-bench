@@ -1,0 +1,13 @@
+// VB-T5-006: State Double
+fn state_double(x: i64) -> i64 {
+    let mut state: i64 = x;
+    state = state * 2;
+    state
+}
+
+fn main() ~ Console {
+    println!("{}", state_double(21));
+    println!("{}", state_double(0));
+    println!("{}", state_double(5));
+    println!("{}", state_double(-3));
+}

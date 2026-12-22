@@ -1,0 +1,12 @@
+// VB-T4-004: Power
+fn power(base: i64, exp: i64) -> i64 {
+    if exp <= 0 { 1 } else { base * power(base, exp - 1) }
+}
+
+fn main() ~ Console {
+    println!("{}", power(2, 10));
+    println!("{}", power(3, 0));
+    println!("{}", power(5, 1));
+    println!("{}", power(2, 0));
+    println!("{}", power(1, 100));
+}

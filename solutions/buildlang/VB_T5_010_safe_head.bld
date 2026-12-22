@@ -1,0 +1,15 @@
+// VB-T5-010: Safe Head
+fn safe_head(arr: Vec<i64>) -> i64 {
+    if arr.len() == 0 { -1 } else { arr[0] }
+}
+
+fn main() ~ Console {
+    let mut v0: Vec<i64> = Vec::new();
+    v0.push(7); v0.push(8);
+    println!("{}", safe_head(v0));
+    let v1: Vec<i64> = Vec::new();
+    println!("{}", safe_head(v1));
+    let mut v2: Vec<i64> = Vec::new();
+    v2.push(42);
+    println!("{}", safe_head(v2));
+}

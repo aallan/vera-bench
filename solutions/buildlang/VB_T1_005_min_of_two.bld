@@ -1,0 +1,11 @@
+// VB-T1-005: Minimum of Two
+fn min_of_two(a: i64, b: i64) -> i64 {
+    if a <= b { a } else { b }
+}
+
+fn main() ~ Console {
+    println!("{}", min_of_two(3, 7));
+    println!("{}", min_of_two(7, 3));
+    println!("{}", min_of_two(5, 5));
+    println!("{}", min_of_two(-1, -5));
+}

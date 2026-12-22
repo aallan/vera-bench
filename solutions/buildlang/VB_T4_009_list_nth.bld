@@ -1,0 +1,21 @@
+// VB-T4-009: List Nth
+enum List {
+    Nil,
+    Cons(i64, Box<List>),
+}
+
+fn list_nth(lst: List, n: i64) -> i64 {
+    match lst {
+        List::Nil => -1,
+        List::Cons(head, tail) => {
+            if n == 0 { head } else { list_nth(*tail, n - 1) }
+        }
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", list_nth(List::Cons(10, Box::new(List::Cons(20, Box::new(List::Cons(30, Box::new(List::Nil)))))), 0));
+    println!("{}", list_nth(List::Cons(10, Box::new(List::Cons(20, Box::new(List::Cons(30, Box::new(List::Nil)))))), 2));
+    println!("{}", list_nth(List::Cons(10, Box::new(List::Cons(20, Box::new(List::Cons(30, Box::new(List::Nil)))))), 3));
+    println!("{}", list_nth(List::Nil, 0));
+}

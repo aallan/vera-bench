@@ -29,7 +29,13 @@ from vera_bench.vera_wrapper import Unsupported
 
 console = Console()
 
-_EXT = {"python": ".py", "typescript": ".ts", "aver": ".av", "ailang": ".ail"}
+_EXT = {
+    "python": ".py",
+    "typescript": ".ts",
+    "aver": ".av",
+    "ailang": ".ail",
+    "buildlang": ".bld",
+}
 
 
 _snake_to_camel = snake_to_camel
@@ -867,6 +873,186 @@ def run_ailang_baseline(
     )
 
 
+def run_buildlang_baseline(
+    problem: dict,
+    solutions_dir: Path,
+    work_dir: Path,
+    timeout: int = 90,
+) -> ProblemResult:
+    """Run a BuildLang (.bld) baseline solution against check, prove, and test cases."""
+    problem_id = problem["id"]
+    test_cases = problem.get("test_cases", [])
+
+    baseline_path = _find_baseline_file(problem_id, solutions_dir, "buildlang")
+    if baseline_path is None:
+        return ProblemResult(
+            problem_id=problem_id,
+            model="baseline",
+            language="buildlang",
+            attempt=1,
+            check_pass=False,
+            error_message=f"No BuildLang baseline found for {problem_id}",
+            timestamp=_now(),
+        )
+
+    run_env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
+    start = time.monotonic()
+
+    try:
+        check_result = subprocess.run(  # noqa: S603
+            ["buildc", "check", str(baseline_path)],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env=run_env,
+        )
+    except FileNotFoundError:
+        return ProblemResult(
+            problem_id=problem_id,
+            model="baseline",
+            language="buildlang",
+            attempt=1,
+            check_pass=False,
+            error_message="buildc not found on PATH",
+            timestamp=_now(),
+        )
+    except subprocess.TimeoutExpired:
+        return ProblemResult(
+            problem_id=problem_id,
+            model="baseline",
+            language="buildlang",
+            attempt=1,
+            check_pass=False,
+            error_message="buildc check timed out",
+            wall_time_s=round(time.monotonic() - start, 2),
+            timestamp=_now(),
+        )
+
+    if check_result.returncode != 0:
+        err = (check_result.stderr or check_result.stdout)[:200]
+        return ProblemResult(
+            problem_id=problem_id,
+            model="baseline",
+            language="buildlang",
+            attempt=1,
+            check_pass=False,
+            error_message=err,
+            wall_time_s=round(time.monotonic() - start, 2),
+            timestamp=_now(),
+        )
+
+    verify_ok: bool | None = None
+    try:
+        prove_result = subprocess.run(  # noqa: S603
+            ["buildc", "prove", str(baseline_path)],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env=run_env,
+        )
+        verify_ok = prove_result.returncode == 0
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        verify_ok = False
+
+    if not test_cases:
+        return ProblemResult(
+            problem_id=problem_id,
+            model="baseline",
+            language="buildlang",
+            attempt=1,
+            check_pass=True,
+            verify_pass=verify_ok,
+            run_correct=None,
+            wall_time_s=round(time.monotonic() - start, 2),
+            timestamp=_now(),
+        )
+
+    try:
+        run_result = subprocess.run(  # noqa: S603
+            ["buildc", "run", str(baseline_path)],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env=run_env,
+        )
+    except subprocess.TimeoutExpired:
+        return ProblemResult(
+            problem_id=problem_id,
+            model="baseline",
+            language="buildlang",
+            attempt=1,
+            check_pass=True,
+            verify_pass=verify_ok,
+            run_correct=False,
+            tests_total=len(test_cases),
+            error_message="buildc run timed out",
+            wall_time_s=round(time.monotonic() - start, 2),
+            timestamp=_now(),
+        )
+
+    elapsed = round(time.monotonic() - start, 2)
+    if run_result.returncode != 0:
+        err = (run_result.stderr or run_result.stdout)[:200]
+        return ProblemResult(
+            problem_id=problem_id,
+            model="baseline",
+            language="buildlang",
+            attempt=1,
+            check_pass=True,
+            verify_pass=verify_ok,
+            run_correct=False,
+            tests_total=len(test_cases),
+            error_message=err or "Non-zero exit",
+            wall_time_s=elapsed,
+            timestamp=_now(),
+        )
+
+    stdout = run_result.stdout.strip()
+    if grades_on_stdout(problem):
+        output_lines = [c.strip() for c in stdout.split(STDOUT_SENTINEL)]
+    else:
+        output_lines = stdout.split("\n") if stdout else []
+
+    tests_passed = 0
+    bld_src = baseline_path.read_text(encoding="utf-8")
+    unmappable = False
+    unmappable_reason: str | None = None
+    for i, tc in enumerate(test_cases):
+        expected = tc.get("expected")
+        try:
+            printed = _adt_printed(problem, bld_src, "buildlang", expected)
+        except Unsupported as e:
+            printed = None
+            unmappable = True
+            unmappable_reason = f"test wrapper unavailable: {e}"
+        if unmappable:
+            continue
+        if i < len(output_lines):
+            actual = output_lines[i].strip()
+            if printed is not None:
+                tests_passed += 1 if actual == printed else 0
+            elif _aver_output_matches(actual, expected):
+                tests_passed += 1
+
+    return ProblemResult(
+        problem_id=problem_id,
+        model="baseline",
+        language="buildlang",
+        attempt=1,
+        check_pass=True,
+        verify_pass=verify_ok,
+        run_correct=(None if unmappable else tests_passed == len(test_cases)),
+        error_message=unmappable_reason,
+        tests_total=len(test_cases),
+        tests_passed=tests_passed,
+        wall_time_s=elapsed,
+        timestamp=_now(),
+    )
+
+
 def run_all_baselines(
     problems: list[dict],
     solutions_dir: Path,
@@ -883,7 +1069,7 @@ def run_all_baselines(
             baselines historically left it empty, which made them hard to
             attribute across version boundaries (#66).
     """
-    if language not in ("python", "typescript", "aver", "ailang"):
+    if language not in ("python", "typescript", "aver", "ailang", "buildlang"):
         raise NotImplementedError(
             f"Baseline runner for {language!r} not yet implemented"
         )
@@ -896,11 +1082,13 @@ def run_all_baselines(
         runner = run_aver_baseline
     elif language == "ailang":
         runner = run_ailang_baseline
+    elif language == "buildlang":
+        runner = run_buildlang_baseline
 
     all_results: list[ProblemResult] = []
 
     # Aver validates all problems (check even without test_cases)
-    if language == "aver":
+    if language in ("aver", "buildlang"):
         run_problems = problems
     else:
         run_problems = [p for p in problems if p.get("test_cases")]

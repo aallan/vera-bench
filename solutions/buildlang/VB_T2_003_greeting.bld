@@ -1,0 +1,10 @@
+// VB-T2-003: Greeting
+fn greet(name: str) -> str {
+    "Hello, " + name + "!"
+}
+
+fn main() ~ Console {
+    println!("{}", greet("world"));
+    println!("{}", greet("Ada"));
+    println!("{}", greet("x"));
+}

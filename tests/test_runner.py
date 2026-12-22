@@ -3418,3 +3418,100 @@ class TestNonAnswersAreFailuresNotDeclines:
         r = _evaluate_python_code(code, self.PROBLEM, tmp_path, attempt=1)
         assert r["run_correct"] is None
         assert "test wrapper unavailable" in r["error_message"]
+
+
+class TestBuildlangRunnerHelpers:
+    def test_extract_buildlang_fence(self):
+        raw = "```buildlang\nfn f(x: i64) -> i64 { x }\n```"
+        assert "fn f(x: i64)" in extract_code(raw)
+
+    def test_strip_buildlang_main_and_literals(self):
+        from vera_bench.runner import _buildlang_literal, _strip_buildlang_main
+
+        src = (
+            "fn absolute_value(x: i64) -> i64 { if x < 0 { -x } else { x } }\n\n"
+            'fn main() ~ Console {\n    println!("{}", absolute_value(-5));\n}\n'
+        )
+        stripped = _strip_buildlang_main(src)
+        assert "fn absolute_value" in stripped
+        assert "fn main" not in stripped
+        assert _buildlang_literal([1, 2], "@Array<Int>") == (
+            "{ let mut __v: Vec<i64> = Vec::new(); __v.push(1); __v.push(2); __v }"
+        )
+        assert _buildlang_literal([], "@Array<String>") == (
+            "{ let mut __v: Vec<str> = Vec::new();  __v }"
+        )
+
+    def test_adt_render_and_results_path_buildlang(self):
+        from vera_bench.adt_render import (
+            adt_call,
+            adt_printed,
+            build_buildlang_adt_printer,
+        )
+        from vera_bench.results_path import result_filename
+
+        fn = result_filename(
+            "claude-sonnet-4-6",
+            "0.0.18",
+            language="buildlang",
+            buildlang_version="2.11.2",
+        )
+        assert fn == "claude-sonnet-4-6-buildlang-bench-0-0-18-buildc-2-11-2.jsonl"
+
+        prob = json.loads(
+            (
+                Path(__file__).parent.parent
+                / "problems"
+                / "tier3"
+                / "VB_T3_009_list_append.json"
+            ).read_text(encoding="utf-8")
+        )
+        bld_src = (
+            Path(__file__).parent.parent
+            / "solutions"
+            / "buildlang"
+            / "VB_T3_009_list_append.bld"
+        ).read_text(encoding="utf-8")
+        rendered_call = adt_call(prob, bld_src, "buildlang", [[1, 2], [3]])
+        assert "List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil))))" in (
+            rendered_call or ""
+        )
+        printed = adt_printed(prob, bld_src, "buildlang", [1, 2, 3])
+        assert printed == "Cons(1, Cons(2, Cons(3, Nil)))"
+        printer_fn = build_buildlang_adt_printer(prob, bld_src)
+        assert "fn __vb_show_adt(__v: List) -> str" in (printer_fn or "")
+
+    @patch("vera_bench.runner.subprocess.run")
+    def test_evaluate_buildlang_code_mocked(self, mock_run, tmp_path):
+        from vera_bench.runner import _evaluate_buildlang_code
+
+        proc_ok = MagicMock(returncode=0, stdout="42\n", stderr="")
+        mock_run.return_value = proc_ok
+        prob = {
+            "id": "VB-T1-001",
+            "entry_point": "absolute_value",
+            "signature": "public fn absolute_value(@Int -> @Nat)",
+            "test_cases": [{"args": [-42], "expected": 42}],
+        }
+        code = "fn absolute_value(x: i64) -> i64 { if x < 0 { -x } else { x } }\n"
+        ev = _evaluate_buildlang_code(code, prob, tmp_path, attempt=1)
+        assert ev["check_pass"] is True
+        assert ev["verify_pass"] is True
+        assert ev["run_correct"] is True
+        assert ev["tests_passed"] == 1
+
+
+def test_strip_buildlang_main_handles_nested_block_comments() -> None:
+    from vera_bench.runner import _strip_buildlang_main
+
+    code = (
+        "fn add(a: i64, b: i64) -> i64 { a + b }\n\n"
+        "fn main() {\n"
+        "    /* outer /* inner } */ still inside comment } */\n"
+        "    let x = add(1, 2);\n"
+        "}\n"
+    )
+    stripped = _strip_buildlang_main(code)
+    assert "fn add" in stripped
+    assert "fn main" not in stripped
+    assert "let x = add" not in stripped

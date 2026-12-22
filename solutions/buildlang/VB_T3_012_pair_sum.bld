@@ -1,0 +1,19 @@
+// VB-T3-012: Pair Sum
+enum Pair {
+    MkPair(i64, i64),
+}
+
+fn pair_sum(a: i64, b: i64) -> i64 {
+    let p = Pair::MkPair(a, b);
+    match p {
+        Pair::MkPair(x, y) => x + y,
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", pair_sum(3, 4));
+    println!("{}", pair_sum(0, 0));
+    println!("{}", pair_sum(-5, 5));
+    println!("{}", pair_sum(10, -3));
+    println!("{}", pair_sum(100, 200));
+}

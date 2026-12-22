@@ -1,0 +1,37 @@
+// VB-T3-010: List Last
+enum List {
+    Nil,
+    Cons(i64, Box<List>),
+}
+
+enum MyOption {
+    MyNone,
+    MySome(i64),
+}
+
+fn list_last(lst: List) -> MyOption {
+    match lst {
+        List::Nil => MyOption::MyNone,
+        List::Cons(head, tail) => {
+            let next_val = *tail;
+            match next_val {
+                List::Nil => MyOption::MySome(head),
+                List::Cons(h2, t2) => list_last(List::Cons(h2, t2)),
+            }
+        }
+    }
+}
+
+fn show_opt(o: MyOption) -> str {
+    match o {
+        MyOption::MyNone => "MyNone",
+        MyOption::MySome(v) => "MySome(" + format!("{}", v) + ")",
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", show_opt(list_last(List::Cons(1, Box::new(List::Cons(2, Box::new(List::Cons(3, Box::new(List::Nil)))))))));
+    println!("{}", show_opt(list_last(List::Nil)));
+    println!("{}", show_opt(list_last(List::Cons(7, Box::new(List::Nil)))));
+    println!("{}", show_opt(list_last(List::Cons(-1, Box::new(List::Cons(-9, Box::new(List::Nil)))))));
+}

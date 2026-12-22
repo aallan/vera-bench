@@ -1,0 +1,21 @@
+// VB-T3-003: Expression Evaluator
+enum Expr {
+    Lit(i64),
+    Add(Box<Expr>, Box<Expr>),
+    Neg(Box<Expr>),
+}
+
+fn eval_expr(e: Expr) -> i64 {
+    match e {
+        Expr::Lit(v) => v,
+        Expr::Add(l, r) => eval_expr(*l) + eval_expr(*r),
+        Expr::Neg(s) => -eval_expr(*s),
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", eval_expr(Expr::Lit(42)));
+    println!("{}", eval_expr(Expr::Add(Box::new(Expr::Lit(2)), Box::new(Expr::Lit(3)))));
+    println!("{}", eval_expr(Expr::Neg(Box::new(Expr::Lit(7)))));
+    println!("{}", eval_expr(Expr::Add(Box::new(Expr::Neg(Box::new(Expr::Lit(4)))), Box::new(Expr::Lit(10)))));
+}

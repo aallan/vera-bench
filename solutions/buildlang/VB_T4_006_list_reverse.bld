@@ -1,0 +1,30 @@
+// VB-T4-006: List Reverse
+enum List {
+    Nil,
+    Cons(i64, Box<List>),
+}
+
+fn rev_acc(xs: List, acc: List) -> List {
+    match xs {
+        List::Nil => acc,
+        List::Cons(h, t) => rev_acc(*t, List::Cons(h, Box::new(acc))),
+    }
+}
+
+fn list_reverse(lst: List) -> List {
+    rev_acc(lst, List::Nil)
+}
+
+fn show_list(xs: List) -> str {
+    match xs {
+        List::Nil => "Nil",
+        List::Cons(h, t) => "Cons(" + format!("{}", h) + ", " + show_list(*t) + ")",
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", show_list(list_reverse(List::Cons(1, Box::new(List::Cons(2, Box::new(List::Cons(3, Box::new(List::Nil)))))))));
+    println!("{}", show_list(list_reverse(List::Nil)));
+    println!("{}", show_list(list_reverse(List::Cons(7, Box::new(List::Nil)))));
+    println!("{}", show_list(list_reverse(List::Cons(1, Box::new(List::Cons(-2, Box::new(List::Nil)))))));
+}

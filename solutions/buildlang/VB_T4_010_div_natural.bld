@@ -1,0 +1,14 @@
+// VB-T4-010: Natural Division
+fn div_natural(a: i64, b: i64) -> i64
+    requires(b > 0)
+{
+    if a < b { 0 } else { 1 + div_natural(a - b, b) }
+}
+
+fn main() ~ Console {
+    println!("{}", div_natural(17, 5));
+    println!("{}", div_natural(10, 3));
+    println!("{}", div_natural(0, 1));
+    println!("{}", div_natural(7, 7));
+    println!("{}", div_natural(3, 10));
+}

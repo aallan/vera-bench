@@ -1,0 +1,12 @@
+// VB-T2-012: Ends With Suffix
+fn ends_with_suffix(haystack: str, suffix: str) -> bool {
+    haystack.ends_with(suffix)
+}
+
+fn main() ~ Console {
+    println!("{}", ends_with_suffix("hello", "llo"));
+    println!("{}", ends_with_suffix("hello", "world"));
+    println!("{}", ends_with_suffix("", ""));
+    println!("{}", ends_with_suffix("abc", "abcd"));
+    println!("{}", ends_with_suffix("abc", ""));
+}

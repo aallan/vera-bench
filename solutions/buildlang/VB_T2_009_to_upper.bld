@@ -1,0 +1,11 @@
+// VB-T2-009: To Upper Case
+fn to_upper(s: str) -> str {
+    s.to_uppercase()
+}
+
+fn main() ~ Console {
+    println!("{}", to_upper("abc"));
+    println!("{}", to_upper(""));
+    println!("{}", to_upper("MiXeD 42!"));
+    println!("{}", to_upper("ALREADY"));
+}

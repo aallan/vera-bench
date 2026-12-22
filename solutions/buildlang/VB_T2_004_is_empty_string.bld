@@ -1,0 +1,11 @@
+// VB-T2-004: Is Empty String
+fn is_empty_string(s: str) -> bool {
+    s.len() == 0
+}
+
+fn main() ~ Console {
+    println!("{}", is_empty_string(""));
+    println!("{}", is_empty_string("hello"));
+    println!("{}", is_empty_string(" "));
+    println!("{}", is_empty_string("0"));
+}

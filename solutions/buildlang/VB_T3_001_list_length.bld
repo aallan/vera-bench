@@ -1,0 +1,19 @@
+// VB-T3-001: List Length
+enum List {
+    Nil,
+    Cons(i64, Box<List>),
+}
+
+fn list_length(lst: List) -> i64 {
+    match lst {
+        List::Nil => 0,
+        List::Cons(_, tail) => 1 + list_length(*tail),
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", list_length(List::Nil));
+    println!("{}", list_length(List::Cons(42, Box::new(List::Nil))));
+    println!("{}", list_length(List::Cons(1, Box::new(List::Cons(2, Box::new(List::Cons(3, Box::new(List::Nil))))))));
+    println!("{}", list_length(List::Cons(-1, Box::new(List::Cons(-2, Box::new(List::Cons(-3, Box::new(List::Cons(-4, Box::new(List::Cons(-5, Box::new(List::Nil))))))))))));
+}

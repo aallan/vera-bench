@@ -49,12 +49,14 @@ reviews:
     - "!**/*.vera"
     - "!**/*.av"
     - "!**/*.ail"
+    - "!**/*.bld"
     - "!context/**"
     - "!results/**/*.jsonl"
     - "!solutions/python/**"
     - "!solutions/typescript/**"
     - "!solutions/aver/**"
     - "!solutions/ailang/**"
+    - "!solutions/buildlang/**"
 
   path_instructions:
     - path: "vera_bench/**/*.py"

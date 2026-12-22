@@ -1,0 +1,11 @@
+// VB-T4-008: Multiply
+fn multiply(a: i64, b: i64) -> i64 {
+    if b <= 0 { 0 } else { a + multiply(a, b - 1) }
+}
+
+fn main() ~ Console {
+    println!("{}", multiply(7, 6));
+    println!("{}", multiply(0, 5));
+    println!("{}", multiply(3, 0));
+    println!("{}", multiply(1, 1));
+}

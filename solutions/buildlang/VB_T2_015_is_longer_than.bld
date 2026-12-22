@@ -1,0 +1,12 @@
+// VB-T2-015: Is Longer Than
+fn is_longer_than(s: str, threshold: i64) -> bool {
+    (s.len() as i64) > threshold
+}
+
+fn main() ~ Console {
+    println!("{}", is_longer_than("hello", 3));
+    println!("{}", is_longer_than("hi", 5));
+    println!("{}", is_longer_than("", 0));
+    println!("{}", is_longer_than("test", 4));
+    println!("{}", is_longer_than("test", 3));
+}

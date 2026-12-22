@@ -596,3 +596,65 @@ class TestSentinelDataContract:
                 sol = next(root.glob(f"solutions/{lang}/{stem}_*.{ext}"))
                 count = sol.read_text().count(STDOUT_SENTINEL)
                 assert count == n, (sol.name, count, n)
+
+
+class TestRunBuildlangBaseline:
+    def _problem(
+        self, test_cases: list[dict[str, object]] | None = None
+    ) -> dict[str, object]:
+        return {
+            "id": "VB-T1-001",
+            "entry_point": "absolute_value",
+            "signature": "public fn absolute_value(@Int -> @Nat)",
+            "test_cases": test_cases or [],
+        }
+
+    def _proc(
+        self, returncode: int = 0, stdout: str = "", stderr: str = ""
+    ) -> MagicMock:
+        m = MagicMock()
+        m.returncode = returncode
+        m.stdout = stdout
+        m.stderr = stderr
+        return m
+
+    def test_finds_all_60_buildlang_baselines(self):
+        problem_files = sorted(PROBLEMS_DIR.rglob("VB_*.json"))
+        assert len(problem_files) == 60
+        for pf in problem_files:
+            pdata = json.loads(pf.read_text(encoding="utf-8"))
+            found = _find_baseline_file(pdata["id"], SOLUTIONS_DIR, "buildlang")
+            assert found is not None, f"Missing BuildLang baseline for {pdata['id']}"
+
+    def test_missing_baseline_file(self, tmp_path):
+        from vera_bench.baseline_runner import run_buildlang_baseline
+
+        res = run_buildlang_baseline(self._problem(), tmp_path, tmp_path)
+        assert res.check_pass is False
+        assert "No BuildLang baseline" in (res.error_message or "")
+
+    @patch("vera_bench.baseline_runner._find_baseline_file")
+    @patch("vera_bench.baseline_runner.subprocess.run")
+    def test_check_prove_and_run_pass(self, mock_run, mock_find, tmp_path):
+        from vera_bench.baseline_runner import run_buildlang_baseline
+
+        bf = tmp_path / "VB_T1_001_absolute_value.bld"
+        bf.write_text("fn absolute_value(x: i64) -> i64 { x }\n", encoding="utf-8")
+        mock_find.return_value = bf
+        mock_run.side_effect = [
+            self._proc(0, "OK"),
+            self._proc(0, "PROVED"),
+            self._proc(0, "0\n42\n42\n"),
+        ]
+        prob = self._problem(
+            [
+                {"args": [0], "expected": 0},
+                {"args": [42], "expected": 42},
+                {"args": [-42], "expected": 42},
+            ]
+        )
+        res = run_buildlang_baseline(prob, tmp_path, tmp_path)
+        assert res.check_pass is True
+        assert res.verify_pass is True
+        assert res.run_correct is True
+        assert res.tests_passed == 3

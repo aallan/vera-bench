@@ -1,0 +1,16 @@
+// VB-T5-001: Counter
+fn next_count(n: i64) -> i64 {
+    n + 1
+}
+
+fn count_three() -> i64 {
+    let mut state: i64 = 0;
+    state = next_count(state);
+    state = next_count(state);
+    state = next_count(state);
+    state
+}
+
+fn main() ~ Console {
+    println!("{}", count_three());
+}

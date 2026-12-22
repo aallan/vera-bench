@@ -1,0 +1,12 @@
+// VB-T2-005: Contains Substring
+fn contains_substring(haystack: str, needle: str) -> bool {
+    haystack.contains(needle)
+}
+
+fn main() ~ Console {
+    println!("{}", contains_substring("hello world", "world"));
+    println!("{}", contains_substring("hello world", "mars"));
+    println!("{}", contains_substring("abcdef", "cde"));
+    println!("{}", contains_substring("abc", ""));
+    println!("{}", contains_substring("", "a"));
+}

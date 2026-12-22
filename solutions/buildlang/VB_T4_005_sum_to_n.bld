@@ -1,0 +1,11 @@
+// VB-T4-005: Sum to N
+fn sum_to_n(n: i64) -> i64 {
+    if n <= 0 { 0 } else { n + sum_to_n(n - 1) }
+}
+
+fn main() ~ Console {
+    println!("{}", sum_to_n(0));
+    println!("{}", sum_to_n(1));
+    println!("{}", sum_to_n(5));
+    println!("{}", sum_to_n(10));
+}

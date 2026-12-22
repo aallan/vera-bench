@@ -1,0 +1,26 @@
+// VB-T3-009: List Append
+enum List {
+    Nil,
+    Cons(i64, Box<List>),
+}
+
+fn list_append(xs: List, ys: List) -> List {
+    match xs {
+        List::Nil => ys,
+        List::Cons(head, tail) => List::Cons(head, Box::new(list_append(*tail, ys))),
+    }
+}
+
+fn show_list(xs: List) -> str {
+    match xs {
+        List::Nil => "Nil",
+        List::Cons(h, t) => "Cons(" + format!("{}", h) + ", " + show_list(*t) + ")",
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", show_list(list_append(List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil)))), List::Cons(3, Box::new(List::Nil)))));
+    println!("{}", show_list(list_append(List::Nil, List::Nil)));
+    println!("{}", show_list(list_append(List::Cons(1, Box::new(List::Nil)), List::Nil)));
+    println!("{}", show_list(list_append(List::Nil, List::Cons(5, Box::new(List::Cons(6, Box::new(List::Nil)))))));
+}

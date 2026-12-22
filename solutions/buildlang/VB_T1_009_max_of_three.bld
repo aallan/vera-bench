@@ -1,0 +1,18 @@
+// VB-T1-009: Maximum of Three
+fn max_of_three(a: i64, b: i64, c: i64) -> i64 {
+    if a >= b && a >= c {
+        a
+    } else if b >= c {
+        b
+    } else {
+        c
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", max_of_three(3, 7, 5));
+    println!("{}", max_of_three(9, 1, 4));
+    println!("{}", max_of_three(2, 2, 8));
+    println!("{}", max_of_three(5, 5, 5));
+    println!("{}", max_of_three(-1, -2, -3));
+}

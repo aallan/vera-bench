@@ -1,0 +1,18 @@
+// VB-T3-008: Tree Count Leaves
+enum Tree {
+    Leaf(i64),
+    Branch(Box<Tree>, Box<Tree>),
+}
+
+fn tree_count_leaves(t: Tree) -> i64 {
+    match t {
+        Tree::Leaf(_) => 1,
+        Tree::Branch(l, r) => tree_count_leaves(*l) + tree_count_leaves(*r),
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", tree_count_leaves(Tree::Leaf(5)));
+    println!("{}", tree_count_leaves(Tree::Branch(Box::new(Tree::Leaf(1)), Box::new(Tree::Leaf(2)))));
+    println!("{}", tree_count_leaves(Tree::Branch(Box::new(Tree::Branch(Box::new(Tree::Leaf(1)), Box::new(Tree::Leaf(2)))), Box::new(Tree::Leaf(3)))));
+}

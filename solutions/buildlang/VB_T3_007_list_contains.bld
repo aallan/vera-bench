@@ -1,0 +1,22 @@
+// VB-T3-007: List Contains
+enum List {
+    Nil,
+    Cons(i64, Box<List>),
+}
+
+fn list_contains(lst: List, target: i64) -> bool {
+    match lst {
+        List::Nil => false,
+        List::Cons(head, tail) => {
+            if head == target { true } else { list_contains(*tail, target) }
+        }
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", list_contains(List::Nil, 1));
+    println!("{}", list_contains(List::Cons(1, Box::new(List::Cons(2, Box::new(List::Cons(3, Box::new(List::Nil)))))), 2));
+    println!("{}", list_contains(List::Cons(1, Box::new(List::Cons(2, Box::new(List::Cons(3, Box::new(List::Nil)))))), 9));
+    println!("{}", list_contains(List::Cons(5, Box::new(List::Nil)), 5));
+    println!("{}", list_contains(List::Cons(-4, Box::new(List::Cons(0, Box::new(List::Cons(4, Box::new(List::Nil)))))), -4));
+}

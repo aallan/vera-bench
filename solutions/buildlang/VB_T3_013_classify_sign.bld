@@ -1,0 +1,29 @@
+// VB-T3-013: Classify Sign
+enum Sign {
+    Negative,
+    Zero,
+    Positive,
+}
+
+fn classify_sign(n: i64) -> i64 {
+    let s = if n < 0 {
+        Sign::Negative
+    } else if n == 0 {
+        Sign::Zero
+    } else {
+        Sign::Positive
+    };
+    match s {
+        Sign::Negative => -1,
+        Sign::Zero => 0,
+        Sign::Positive => 1,
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", classify_sign(42));
+    println!("{}", classify_sign(-7));
+    println!("{}", classify_sign(0));
+    println!("{}", classify_sign(1));
+    println!("{}", classify_sign(-100));
+}

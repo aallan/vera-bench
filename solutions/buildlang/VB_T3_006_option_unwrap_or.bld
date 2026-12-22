@@ -1,0 +1,19 @@
+// VB-T3-006: Option Unwrap Or
+enum MyOption {
+    MyNone,
+    MySome(i64),
+}
+
+fn option_unwrap_or(opt: MyOption, default_val: i64) -> i64 {
+    match opt {
+        MyOption::MyNone => default_val,
+        MyOption::MySome(v) => v,
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", option_unwrap_or(MyOption::MySome(5), 0));
+    println!("{}", option_unwrap_or(MyOption::MyNone, 99));
+    println!("{}", option_unwrap_or(MyOption::MySome(-3), 7));
+    println!("{}", option_unwrap_or(MyOption::MyNone, -1));
+}

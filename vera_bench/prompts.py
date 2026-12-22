@@ -17,6 +17,7 @@ _WRITE_INSTRUCTION = (
 
 SKILL_MD_URL = "https://veralang.dev/SKILL.md"
 AVER_LLMS_TXT_URL = "https://averlang.dev/llms.txt"
+BUILDLANG_SKILL_MD_URL = "https://raw.githubusercontent.com/HarperZ9/buildlang/v2.11.2/skills/buildlang/SKILL.md"
 
 # AILANG ships its teaching prompt embedded in the `ailang` CLI binary.
 # `load_ailang_prompt()` shells out to `ailang prompt --source embedded`
@@ -324,5 +325,66 @@ def build_ailang_fix_prompt(
     )
     return {
         "system": f"{AILANG_SYSTEM_PROMPT}\n\n{ailang_prompt}",
+        "user": user_msg,
+    }
+
+
+BUILDLANG_SYSTEM_PROMPT = (
+    "You are an expert BuildLang programmer. "
+    "Write correct, concise BuildLang (.bld) code that compiles with `buildc check` "
+    "and passes `buildc prove`. Use the BuildLang reference below."
+)
+
+
+def load_buildlang_skill_md(source: str | Path | None = None) -> str:
+    """Load BuildLang SKILL.md from a URL or local file."""
+    if source is None:
+        source = BUILDLANG_SKILL_MD_URL
+
+    source_str = str(source)
+    if source_str.startswith("http"):
+        try:
+            return _fetch_url(source_str)
+        except (urllib.error.URLError, OSError) as e:
+            raise RuntimeError(
+                f"Failed to fetch BuildLang SKILL.md from {source_str}: {e}\n"
+                "Use --skill-md to provide a local copy."
+            ) from e
+
+    return Path(source).read_text(encoding="utf-8")
+
+
+def build_buildlang_prompt(problem: dict, skill_md: str) -> dict:
+    """Build a prompt asking the model to write BuildLang."""
+    entry_point = problem["entry_point"]
+    user_msg = (
+        f"{_neutral_description(problem)}\n\n"
+        f"Write a BuildLang function named `{entry_point}` matching the "
+        f"description above (use `i64` for integers, `str` for strings, "
+        f"`Vec<i64>` or `Vec<str>` for arrays, `Box<T>` for recursive enum "
+        f"fields, and declare `~ Console` only when printing). Include "
+        f"`requires(...)` / `ensures(...)` contracts where appropriate. "
+        f"Do NOT include a `main` function - the harness adds one per test "
+        f"case. Output only the BuildLang code, no explanation."
+    )
+    return {
+        "system": f"{BUILDLANG_SYSTEM_PROMPT}\n\n{skill_md}",
+        "user": user_msg,
+    }
+
+
+def build_buildlang_fix_prompt(
+    original_code: str, error_output: str, skill_md: str
+) -> dict:
+    """Build a retry prompt after a failed BuildLang check."""
+    user_msg = (
+        "The BuildLang code you wrote:\n\n"
+        f"```buildlang\n{original_code}\n```\n\n"
+        f"produced this error:\n\n{error_output}\n\n"
+        "Fix the code. Output only the corrected BuildLang code, "
+        "no explanation."
+    )
+    return {
+        "system": f"{BUILDLANG_SYSTEM_PROMPT}\n\n{skill_md}",
         "user": user_msg,
     }

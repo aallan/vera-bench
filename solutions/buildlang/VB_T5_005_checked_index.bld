@@ -1,0 +1,22 @@
+// VB-T5-005: Checked Array Index
+fn safe_index(arr: Vec<i64>, n: i64) -> i64 {
+    if n < 0 || (n as usize) >= arr.len() {
+        -1
+    } else {
+        arr[n as usize]
+    }
+}
+
+fn main() ~ Console {
+    let mut v0: Vec<i64> = Vec::new();
+    v0.push(10); v0.push(20); v0.push(30);
+    println!("{}", safe_index(v0, 1));
+    let mut v1: Vec<i64> = Vec::new();
+    v1.push(10); v1.push(20); v1.push(30);
+    println!("{}", safe_index(v1, 0));
+    let mut v2: Vec<i64> = Vec::new();
+    v2.push(10); v2.push(20); v2.push(30);
+    println!("{}", safe_index(v2, 3));
+    let v3: Vec<i64> = Vec::new();
+    println!("{}", safe_index(v3, 0));
+}

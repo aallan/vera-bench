@@ -69,7 +69,7 @@ def validate(problems_dir: Path | None, solutions_dir: Path | None):
 @click.option("--problem", default=None, help="Run only this problem ID")
 @click.option(
     "--language",
-    type=click.Choice(["vera", "python", "typescript", "aver", "ailang"]),
+    type=click.Choice(["vera", "python", "typescript", "aver", "ailang", "buildlang"]),
     default="vera",
     help="Target language for code generation",
 )
@@ -142,7 +142,7 @@ def run(
     # Warn on flags that are ignored for the selected language.
     # Languages that consume --skill-md as their language-reference doc are
     # excluded: Vera (SKILL.md), Aver (llms.txt), AILANG (embedded prompt).
-    if language not in ("vera", "aver", "ailang"):
+    if language not in ("vera", "aver", "ailang", "buildlang"):
         if skill_md is not None:
             console.print(
                 f"[yellow]Warning: --skill-md is ignored "
@@ -208,6 +208,15 @@ def run(
         skill_content = load_ailang_prompt(skill_md)
         content_hash = hashlib.sha256(skill_content.encode()).hexdigest()[:12]
         console.print(f"AILANG prompt: {source} ({content_hash})")
+    elif language == "buildlang":
+        import hashlib
+
+        from vera_bench.prompts import BUILDLANG_SKILL_MD_URL, load_buildlang_skill_md
+
+        source = str(skill_md) if skill_md else BUILDLANG_SKILL_MD_URL
+        skill_content = load_buildlang_skill_md(skill_md)
+        content_hash = hashlib.sha256(skill_content.encode()).hexdigest()[:12]
+        console.print(f"BuildLang SKILL.md: {source} ({content_hash})")
 
     # Versions
     import vera_bench
@@ -290,6 +299,39 @@ def run(
             )
             raise SystemExit(1)
 
+    buildlang_ver = ""
+    if language == "buildlang":
+        import subprocess as _sp
+
+        try:
+            _bl_proc = _sp.run(  # noqa: S603
+                ["buildc", "--version"],  # noqa: S607
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if _bl_proc.returncode != 0:
+                console.print(
+                    "[red]Error: buildc --version failed "
+                    f"(exit {_bl_proc.returncode}). "
+                    "Check your buildc installation.[/red]"
+                )
+                raise SystemExit(1)
+            buildlang_ver = _parse_version_banner(_bl_proc.stdout)
+        except _sp.TimeoutExpired:
+            console.print(
+                "[red]Error: buildc --version timed out after 5s. "
+                "Check your buildc installation.[/red]"
+            )
+            raise SystemExit(1)
+        except FileNotFoundError:
+            console.print(
+                "[red]Error: buildc not found on PATH. "
+                "Install from https://github.com/HarperZ9/buildlang/releases[/red]"
+            )
+            raise SystemExit(1)
+
     # The filename is a contract with scripts/run_sweep.sh, which
     # predicts it to decide whether a target is already done. One
     # construction, in vera_bench.results_path, so the two cannot drift.
@@ -304,6 +346,7 @@ def run(
         vera_version=vera_ver,
         aver_version=aver_ver,
         ailang_version=ailang_ver,
+        buildlang_version=buildlang_ver,
     )
 
     # Truncate stale results from previous runs. The stored code goes
@@ -326,6 +369,8 @@ def run(
         console.print(f"Vera:     v{vera_ver}")
     if ailang_ver:
         console.print(f"AILANG:   v{ailang_ver}")
+    if buildlang_ver:
+        console.print(f"BuildLang: v{buildlang_ver}")
     # soft_wrap: rich wraps at the console width (80 when not a tty, as
     # in CI and when piping a sweep log to a file), which breaks a long
     # result path across lines mid-token. The path is meant to be
@@ -371,7 +416,7 @@ def _print_metrics(model: str, metrics, language: str = "vera") -> None:
 
     table.add_row("Problems", str(metrics.total_problems))
     table.add_row("check@1", _fmt_rate(metrics.check_rate))
-    if language in ("vera", "aver"):
+    if language in ("vera", "aver", "buildlang"):
         table.add_row("verify@1", _fmt_rate(metrics.verify_rate))
         table.add_row("fix@1", _fmt_rate(metrics.fix_rate))
     # run_correct is measured over the problems that compiled, not over
@@ -422,7 +467,7 @@ def report(results_dir: Path):
 @main.command()
 @click.option(
     "--language",
-    type=click.Choice(["python", "typescript", "aver", "ailang"]),
+    type=click.Choice(["python", "typescript", "aver", "ailang", "buildlang"]),
     default="python",
     help="Baseline language to run",
 )
@@ -457,6 +502,17 @@ def baselines(language: str, output_dir: Path | None):
         output_dir = root / "results"
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{language}-baseline.jsonl"
+
+    # Fail fast if buildc is not on PATH before truncating prior results
+    if language == "buildlang":
+        import shutil as _shutil
+
+        if _shutil.which("buildc") is None:
+            console.print(
+                "[red]Error: buildc not found on PATH. "
+                "Install from https://github.com/HarperZ9/buildlang/releases[/red]"
+            )
+            raise SystemExit(1)
 
     # Truncate stale results from previous runs
     if output_path.exists():

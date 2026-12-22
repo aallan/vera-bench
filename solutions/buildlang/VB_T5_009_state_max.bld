@@ -1,0 +1,18 @@
+// VB-T5-009: State Max
+fn state_max(n: i64) -> i64 {
+    let mut state: i64 = 0;
+    let mut i: i64 = 1;
+    while i <= n {
+        if i > state {
+            state = i;
+        }
+        i = i + 1;
+    }
+    state
+}
+
+fn main() ~ Console {
+    println!("{}", state_max(5));
+    println!("{}", state_max(1));
+    println!("{}", state_max(10));
+}

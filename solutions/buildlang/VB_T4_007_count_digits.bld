@@ -1,0 +1,12 @@
+// VB-T4-007: Count Digits
+fn count_digits(n: i64) -> i64 {
+    if n < 10 { 1 } else { 1 + count_digits(n / 10) }
+}
+
+fn main() ~ Console {
+    println!("{}", count_digits(0));
+    println!("{}", count_digits(9));
+    println!("{}", count_digits(42));
+    println!("{}", count_digits(12345));
+    println!("{}", count_digits(1000000));
+}

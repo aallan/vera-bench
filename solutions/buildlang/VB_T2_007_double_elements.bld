@@ -1,0 +1,32 @@
+// VB-T2-007: Double Elements
+fn double_elements(arr: Vec<i64>) -> Vec<i64> {
+    let mut out: Vec<i64> = Vec::new();
+    let mut i: usize = 0;
+    while i < arr.len() {
+        out.push(arr[i] * 2);
+        i = i + 1;
+    }
+    out
+}
+
+fn fmt_vec(xs: Vec<i64>) -> str {
+    let mut s = "[";
+    let mut i: usize = 0;
+    while i < xs.len() {
+        if i > 0 { s = s + ", "; }
+        s = s + format!("{}", xs[i]);
+        i = i + 1;
+    }
+    s + "]"
+}
+
+fn main() ~ Console {
+    let mut v0: Vec<i64> = Vec::new();
+    v0.push(1); v0.push(2); v0.push(3);
+    println!("{}", fmt_vec(double_elements(v0)));
+    let v1: Vec<i64> = Vec::new();
+    println!("{}", fmt_vec(double_elements(v1)));
+    let mut v2: Vec<i64> = Vec::new();
+    v2.push(-3); v2.push(0);
+    println!("{}", fmt_vec(double_elements(v2)));
+}
