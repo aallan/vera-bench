@@ -69,6 +69,7 @@ from vera_bench.results_path import (  # noqa: E402
 from vera_bench.runner import (  # noqa: E402
     _evaluate_ailang_code,
     _evaluate_aver_code,
+    _evaluate_buildlang_code,
     _evaluate_code,
     _evaluate_python_code,
     _evaluate_typescript_code,
@@ -165,6 +166,8 @@ def evaluate(row: dict, code: str, problem: dict, work: Path, vera: VeraRunner) 
         return _evaluate_aver_code(code, problem, work, attempt)
     if lang == "ailang":
         return _evaluate_ailang_code(code, problem, work, attempt)
+    if lang == "buildlang":
+        return _evaluate_buildlang_code(code, problem, work, attempt)
     return _evaluate_code(code, problem, vera, work, attempt)
 
 
@@ -236,13 +239,14 @@ def installed_versions(vera: VeraRunner) -> dict[str, str]:
     """Each grading compiler's version, read as `vera-bench run` reads it.
 
     That is `vera version` for Vera, and the first line of `--version`
-    through the CLI's own `_parse_version_banner` for Aver and AILANG. The
-    drift check compares against the version a filename recorded, so
-    reading it any other way could call the right compiler the wrong one.
-    A compiler that is missing, or will not say, is `unknown`.
+    through the CLI's own `_parse_version_banner` for Aver, AILANG, and
+    BuildLang (`buildc`). The drift check compares against the version a
+    filename recorded, so reading it any other way could call the right
+    compiler the wrong one. A compiler that is missing, or will not say,
+    is `unknown`.
     """
     versions = {"vera": vera.version()}
-    for compiler in ("aver", "ailang"):
+    for compiler in ("aver", "ailang", "buildc"):
         try:
             proc = subprocess.run(
                 [compiler, "--version"],

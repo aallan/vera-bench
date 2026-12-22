@@ -503,6 +503,17 @@ def baselines(language: str, output_dir: Path | None):
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{language}-baseline.jsonl"
 
+    # Fail fast if buildc is not on PATH before truncating prior results
+    if language == "buildlang":
+        import shutil as _shutil
+
+        if _shutil.which("buildc") is None:
+            console.print(
+                "[red]Error: buildc not found on PATH. "
+                "Install from https://github.com/HarperZ9/buildlang/releases[/red]"
+            )
+            raise SystemExit(1)
+
     # Truncate stale results from previous runs
     if output_path.exists():
         output_path.unlink()
@@ -527,16 +538,6 @@ def baselines(language: str, output_dir: Path | None):
                 "[red]Error: ailang not found on PATH. "
                 "Install from https://github.com/sunholo-data/ailang "
                 "(make install)[/red]"
-            )
-            raise SystemExit(1)
-
-    if language == "buildlang":
-        import shutil as _shutil
-
-        if _shutil.which("buildc") is None:
-            console.print(
-                "[red]Error: buildc not found on PATH. "
-                "Install from https://github.com/HarperZ9/buildlang/releases[/red]"
             )
             raise SystemExit(1)
 

@@ -599,7 +599,9 @@ class TestSentinelDataContract:
 
 
 class TestRunBuildlangBaseline:
-    def _problem(self, test_cases=None):
+    def _problem(
+        self, test_cases: list[dict[str, object]] | None = None
+    ) -> dict[str, object]:
         return {
             "id": "VB-T1-001",
             "entry_point": "absolute_value",
@@ -607,7 +609,9 @@ class TestRunBuildlangBaseline:
             "test_cases": test_cases or [],
         }
 
-    def _proc(self, returncode=0, stdout="", stderr=""):
+    def _proc(
+        self, returncode: int = 0, stdout: str = "", stderr: str = ""
+    ) -> MagicMock:
         m = MagicMock()
         m.returncode = returncode
         m.stdout = stdout

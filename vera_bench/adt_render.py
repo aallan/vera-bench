@@ -827,6 +827,27 @@ _SCALAR_EQUIV = {
 }
 
 
+def _split_top_level_commas(text: str) -> list[str]:
+    """Split text on commas outside nested (), <>, [], and {} delimiters."""
+    parts: list[str] = []
+    start = 0
+    depth = 0
+    for idx, ch in enumerate(text):
+        if ch in "(<{[":
+            depth += 1
+        elif ch in ")>}]" and depth > 0:
+            depth -= 1
+        elif ch == "," and depth == 0:
+            part = text[start:idx].strip()
+            if part:
+                parts.append(part)
+            start = idx + 1
+    tail = text[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
 def declared_shape(source: str, language: str) -> dict[str, tuple[str, ...]]:
     """Declared constructor argument SHAPES, where the language shows them.
 
@@ -856,10 +877,7 @@ def declared_shape(source: str, language: str) -> dict[str, tuple[str, ...]]:
         for decl in re.finditer(r"\benum\s+(\w+)\s*(?:<[^>]*>)?\s*\{([^}]*)\}", src):
             self_name = decl.group(1)
             body = decl.group(2)
-            for v_line in body.split(","):
-                v_strip = v_line.strip()
-                if not v_strip:
-                    continue
+            for v_strip in _split_top_level_commas(body):
                 m_ctor = re.match(r"^(\w+)\s*(?:\((.*)\))?$", v_strip, re.S)
                 if not m_ctor:
                     continue
@@ -867,7 +885,7 @@ def declared_shape(source: str, language: str) -> dict[str, tuple[str, ...]]:
                 if v_args is None:
                     out.setdefault(v_name, ())
                 else:
-                    parts = [a.strip() for a in v_args.split(",") if a.strip()]
+                    parts = _split_top_level_commas(v_args)
                     unboxed = [re.sub(r"^Box\s*<\s*(.+)\s*>$", r"\1", p) for p in parts]
                     out.setdefault(v_name, tuple(norm(a, self_name) for a in unboxed))
     if language in ("aver", "ailang"):
@@ -977,7 +995,7 @@ def declared_names(source: str, language: str) -> list[str]:
     if language == "buildlang":
         names = []
         for block in re.finditer(r"\benum\s+\w+\s*(?:<[^>]*>)?\s*\{([^}]*)\}", source):
-            for v_part in block.group(1).split(","):
+            for v_part in _split_top_level_commas(block.group(1)):
                 m_v = re.match(r"^\s*(\w+)", v_part)
                 if m_v:
                     names.append(m_v.group(1))
@@ -1126,21 +1144,25 @@ def declared_type(source: str, language: str, spec: dict) -> str:
     """
     if language == "buildlang":
         src_clean = strip_comments(source, "buildlang")
-        wanted = {c["name"].lower() for c in spec.get("constructors", [])}
+        resolved = resolve_names(source, spec, "buildlang")
+        wanted = {v.lower() for v in resolved.values()}
+        matches: list[str] = []
         for block in re.finditer(
             r"\benum\s+(\w+)\s*(?:<[^>]*>)?\s*\{([^}]*)\}", src_clean
         ):
             ctors = {
                 m_v.group(1).lower()
-                for vp in block.group(2).split(",")
+                for vp in _split_top_level_commas(block.group(2))
                 if (m_v := re.match(r"^\s*(\w+)", vp))
             }
-            if wanted & ctors or any(
-                c.endswith(w) or w.endswith(c) for c in ctors for w in wanted
-            ):
-                return block.group(1)
-        m_b = re.search(r"\benum\s+(\w+)", src_clean)
-        return m_b.group(1) if m_b else ""
+            if wanted and wanted.issubset(ctors):
+                matches.append(block.group(1))
+        if len(matches) == 1:
+            return matches[0]
+        raise Unsupported(
+            f"expected unique BuildLang enum containing {sorted(wanted)}, "
+            f"found {matches}"
+        )
     if language != "aver":
         return ""
     type_name = spec.get("type", "")

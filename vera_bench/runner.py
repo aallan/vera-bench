@@ -1360,16 +1360,35 @@ def _strip_buildlang_main(code: str) -> str:
         return code[:start]
     depth = 0
     in_str = False
+    in_line_comment = False
+    in_block_comment = False
     i = brace_open
     while i < len(code):
         ch = code[i]
-        if in_str:
+        nxt = code[i + 1] if i + 1 < len(code) else ""
+        if in_line_comment:
+            if ch == "\n":
+                in_line_comment = False
+        elif in_block_comment:
+            if ch == "*" and nxt == "/":
+                in_block_comment = False
+                i += 2
+                continue
+        elif in_str:
             if ch == "\\" and i + 1 < len(code):
                 i += 2
                 continue
             if ch == '"':
                 in_str = False
         else:
+            if ch == "/" and nxt == "/":
+                in_line_comment = True
+                i += 2
+                continue
+            if ch == "/" and nxt == "*":
+                in_block_comment = True
+                i += 2
+                continue
             if ch == '"':
                 in_str = True
             elif ch == "{":
