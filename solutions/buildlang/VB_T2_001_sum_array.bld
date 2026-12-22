@@ -1,0 +1,24 @@
+// VB-T2-001: Sum Array
+fn sum_array(arr: Vec<i64>) -> i64 {
+    let mut total: i64 = 0;
+    let mut i: usize = 0;
+    while i < arr.len() {
+        total = total + arr[i];
+        i = i + 1;
+    }
+    total
+}
+
+fn main() ~ Console {
+    let mut v0: Vec<i64> = Vec::new();
+    v0.push(1); v0.push(2); v0.push(3); v0.push(4);
+    println!("{}", sum_array(v0));
+    let v1: Vec<i64> = Vec::new();
+    println!("{}", sum_array(v1));
+    let mut v2: Vec<i64> = Vec::new();
+    v2.push(-5); v2.push(5);
+    println!("{}", sum_array(v2));
+    let mut v3: Vec<i64> = Vec::new();
+    v3.push(7);
+    println!("{}", sum_array(v3));
+}

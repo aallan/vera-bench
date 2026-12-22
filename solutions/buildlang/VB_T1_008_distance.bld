@@ -1,0 +1,14 @@
+// VB-T1-008: Distance
+fn distance(a: i64, b: i64) -> i64
+    ensures(result >= 0)
+{
+    let diff = a - b;
+    if diff < 0 { -diff } else { diff }
+}
+
+fn main() ~ Console {
+    println!("{}", distance(3, 7));
+    println!("{}", distance(7, 3));
+    println!("{}", distance(5, 5));
+    println!("{}", distance(-3, 3));
+}

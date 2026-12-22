@@ -1,0 +1,12 @@
+// VB-T2-013: Get Char Code
+fn get_char_code(s: str, index: i64) -> i64 {
+    s[index as usize] as i64
+}
+
+fn main() ~ Console {
+    println!("{}", get_char_code("A", 0));
+    println!("{}", get_char_code("hello", 0));
+    println!("{}", get_char_code("hello", 4));
+    println!("{}", get_char_code("Z", 0));
+    println!("{}", get_char_code("abc", 2));
+}

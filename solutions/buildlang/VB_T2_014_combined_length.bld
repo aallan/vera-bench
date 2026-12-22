@@ -1,0 +1,12 @@
+// VB-T2-014: Combined String Length
+fn combined_length(a: str, b: str) -> i64 {
+    (a.len() + b.len()) as i64
+}
+
+fn main() ~ Console {
+    println!("{}", combined_length("hello", "world"));
+    println!("{}", combined_length("", ""));
+    println!("{}", combined_length("a", "bc"));
+    println!("{}", combined_length("test", ""));
+    println!("{}", combined_length("", "xyz"));
+}

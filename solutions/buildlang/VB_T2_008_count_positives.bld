@@ -1,0 +1,26 @@
+// VB-T2-008: Count Positives
+fn count_positives(arr: Vec<i64>) -> i64 {
+    let mut cnt: i64 = 0;
+    let mut i: usize = 0;
+    while i < arr.len() {
+        if arr[i] > 0 {
+            cnt = cnt + 1;
+        }
+        i = i + 1;
+    }
+    cnt
+}
+
+fn main() ~ Console {
+    let mut v0: Vec<i64> = Vec::new();
+    v0.push(1); v0.push(-2); v0.push(3);
+    println!("{}", count_positives(v0));
+    let v1: Vec<i64> = Vec::new();
+    println!("{}", count_positives(v1));
+    let mut v2: Vec<i64> = Vec::new();
+    v2.push(-1); v2.push(-2);
+    println!("{}", count_positives(v2));
+    let mut v3: Vec<i64> = Vec::new();
+    v3.push(0); v3.push(0);
+    println!("{}", count_positives(v3));
+}

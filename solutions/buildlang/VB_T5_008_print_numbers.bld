@@ -1,0 +1,19 @@
+// VB-T5-008: Print Numbers
+fn print_numbers(n: i64) ~ Console {
+    let mut i: i64 = 1;
+    while i <= n {
+        println!("{}", i);
+        i = i + 1;
+    }
+}
+
+fn main() ~ Console {
+    print_numbers(0);
+    println!("<<VB-CASE>>");
+    print_numbers(1);
+    println!("<<VB-CASE>>");
+    print_numbers(3);
+    println!("<<VB-CASE>>");
+    print_numbers(5);
+    println!("<<VB-CASE>>");
+}

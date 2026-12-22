@@ -45,6 +45,7 @@ _LINE_COMMENT = {
     "vera": ("--",),
     "aver": ("--", "//"),
     "ailang": ("--",),
+    "buildlang": ("//",),
     "typescript": ("//",),
     "python": ("#",),
 }
@@ -98,7 +99,7 @@ def strip_comments(source: str, language: str) -> str:
             out.append(ch)
             i += 1
             continue
-        if language == "typescript" and source.startswith("/*", i):
+        if language in ("typescript", "buildlang") and source.startswith("/*", i):
             out.append("  ")
             i += 2
             block = True
@@ -665,8 +666,10 @@ def render(
 
     def actual(canonical: str) -> str:
         name = names.get(canonical, canonical)
-        # Aver names constructors through their type: MyList.Nil.
-        return f"{qualifier}.{name}" if qualifier else name
+        if not qualifier:
+            return name
+        sep = "::" if language == "buildlang" else "."
+        return f"{qualifier}{sep}{name}"
 
     if spec.get("form") == "list":
         items = _as_list(value, spec)
@@ -686,23 +689,37 @@ def render(
             return out
         out = _ctor_call(actual(spec["empty"]), [], language)
         for item in reversed(items):
+            tail_arg = (
+                f"Box::new({out})" if (language == "buildlang" and qualifier) else out
+            )
             out = _ctor_call(
                 actual(spec["cons"]),
-                [_scalar(item, elem, language), out],
+                [_scalar(item, elem, language), tail_arg],
                 language,
                 (py_kwonly or {}).get(actual(spec["cons"])),
             )
         return out
 
     name, args, ctor = _tagged(value, spec)
-    rendered = [
-        _scalar(a, t, language)
-        if t in _SCALARS
-        else render(
-            a, spec, language, names, native, qualifier, ts_fields, ts_disc, py_kwonly
-        )
-        for a, t in zip(args, ctor["args"])
-    ]
+    rendered = []
+    for a, t in zip(args, ctor["args"]):
+        if t in _SCALARS:
+            rendered.append(_scalar(a, t, language))
+        else:
+            sub = render(
+                a,
+                spec,
+                language,
+                names,
+                native,
+                qualifier,
+                ts_fields,
+                ts_disc,
+                py_kwonly,
+            )
+            if language == "buildlang" and qualifier and t == spec.get("type"):
+                sub = f"Box::new({sub})"
+            rendered.append(sub)
     if language == "typescript":
         # A tagged union carries named fields rather than positions.
         fields = _fields_for(spec, name, actual(name), ts_fields)
@@ -790,6 +807,11 @@ _DECL = {
 #: wrapper rendered an integer into a string field.
 _SCALAR_EQUIV = {
     "int": "int",
+    "i64": "int",
+    "i32": "int",
+    "isize": "int",
+    "u64": "int",
+    "usize": "int",
     "nat": "int",
     "integer": "int",
     "number": "int",
@@ -798,6 +820,8 @@ _SCALAR_EQUIV = {
     "bool": "bool",
     "boolean": "bool",
     "float": "float",
+    "f64": "float",
+    "f32": "float",
     "float64": "float",
     "double": "float",
 }
@@ -828,6 +852,24 @@ def declared_shape(source: str, language: str) -> dict[str, tuple[str, ...]]:
         lowered = {n.lower() for n in self_names}
         return "SELF" if t.lower() in lowered else t.lower()
 
+    if language == "buildlang":
+        for decl in re.finditer(r"\benum\s+(\w+)\s*(?:<[^>]*>)?\s*\{([^}]*)\}", src):
+            self_name = decl.group(1)
+            body = decl.group(2)
+            for v_line in body.split(","):
+                v_strip = v_line.strip()
+                if not v_strip:
+                    continue
+                m_ctor = re.match(r"^(\w+)\s*(?:\((.*)\))?$", v_strip, re.S)
+                if not m_ctor:
+                    continue
+                v_name, v_args = m_ctor.group(1), m_ctor.group(2)
+                if v_args is None:
+                    out.setdefault(v_name, ())
+                else:
+                    parts = [a.strip() for a in v_args.split(",") if a.strip()]
+                    unboxed = [re.sub(r"^Box\s*<\s*(.+)\s*>$", r"\1", p) for p in parts]
+                    out.setdefault(v_name, tuple(norm(a, self_name) for a in unboxed))
     if language in ("aver", "ailang"):
         for decl in re.finditer(r"\btype\s+(\w+)", src):
             self_name = decl.group(1)
@@ -931,6 +973,14 @@ def declared_names(source: str, language: str) -> list[str]:
         names: list[str] = []
         for m in _DECL["ailang"].finditer(source):
             names += re.findall(r"(\w+)", re.sub(r"\([^)]*\)", "", m.group(1)))
+        return names
+    if language == "buildlang":
+        names = []
+        for block in re.finditer(r"\benum\s+\w+\s*(?:<[^>]*>)?\s*\{([^}]*)\}", source):
+            for v_part in block.group(1).split(","):
+                m_v = re.match(r"^\s*(\w+)", v_part)
+                if m_v:
+                    names.append(m_v.group(1))
         return names
     if language == "aver":
         names = []
@@ -1074,6 +1124,23 @@ def declared_type(source: str, language: str, spec: dict) -> str:
     not be the one the problem suggested. Falls back to the built-in name
     when the solution uses `List<Int>` or `Option<Int>` instead.
     """
+    if language == "buildlang":
+        src_clean = strip_comments(source, "buildlang")
+        wanted = {c["name"].lower() for c in spec.get("constructors", [])}
+        for block in re.finditer(
+            r"\benum\s+(\w+)\s*(?:<[^>]*>)?\s*\{([^}]*)\}", src_clean
+        ):
+            ctors = {
+                m_v.group(1).lower()
+                for vp in block.group(2).split(",")
+                if (m_v := re.match(r"^\s*(\w+)", vp))
+            }
+            if wanted & ctors or any(
+                c.endswith(w) or w.endswith(c) for c in ctors for w in wanted
+            ):
+                return block.group(1)
+        m_b = re.search(r"\benum\s+(\w+)", src_clean)
+        return m_b.group(1) if m_b else ""
     if language != "aver":
         return ""
     type_name = spec.get("type", "")
@@ -1258,3 +1325,49 @@ def adt_printed(
     builtin = language == "aver" and _re.search(rf"\b{_re.escape(type_name)}<", source)
     qualifier = type_name if builtin else ""
     return printed_form(expected, spec, language, names, native, qualifier)
+
+
+def build_buildlang_adt_printer(problem: dict, source: str) -> str | None:
+    """Emit a BuildLang helper `fn __vb_show_adt(v: <Enum>) -> str` for ADT returns."""
+    spec = return_spec(problem)
+    if spec is None:
+        return None
+    names = resolve_names(source, spec, "buildlang")
+    enum_name = declared_type(source, "buildlang", spec)
+    if not enum_name:
+        raise Unsupported("no BuildLang enum found for ADT return")
+    src_clean = strip_comments(source, "buildlang")
+    m_blk = re.search(
+        rf"\benum\s+{re.escape(enum_name)}\s*(?:<[^>]*>)?\s*\{{([^}}]*)\}}",
+        src_clean,
+    )
+    raw_variants = m_blk.group(1) if m_blk else ""
+    arms: list[str] = []
+    for ctor in spec.get("constructors", []):
+        actual = names.get(ctor["name"], ctor["name"])
+        c_args = ctor.get("args", [])
+        if not c_args:
+            arms.append(f'        {enum_name}::{actual} => "{actual}",')
+            continue
+        m_v = re.search(rf"\b{re.escape(actual)}\s*\(([^)]*)\)", raw_variants)
+        v_types = [
+            p.strip() for p in (m_v.group(1).split(",") if m_v else []) if p.strip()
+        ]
+        pats = [f"__a{idx}" for idx in range(len(c_args))]
+        pieces: list[str] = []
+        for idx, arg_ty in enumerate(c_args):
+            is_boxed = idx < len(v_types) and v_types[idx].startswith("Box")
+            if arg_ty == spec.get("type"):
+                deref = f"*{pats[idx]}" if is_boxed else pats[idx]
+                pieces.append(f"__vb_show_adt({deref})")
+            else:
+                pieces.append(f'format!("{{}}", {pats[idx]})')
+        joined = ' + ", " + '.join(pieces)
+        pat_csv = ", ".join(pats)
+        arms.append(
+            f'        {enum_name}::{actual}({pat_csv}) => "{actual}(" + {joined} + ")",'
+        )
+    return (
+        f"fn __vb_show_adt(__v: {enum_name}) -> str {{\n"
+        f"    match __v {{\n" + "\n".join(arms) + "\n    }\n}\n"
+    )

@@ -1,0 +1,15 @@
+// VB-T5-002: Greeter IO Boundary
+fn build_greeting(name: str) -> str {
+    "Hello, " + name + "!"
+}
+
+fn greet(name: str) ~ Console {
+    println!("{}", build_greeting(name));
+}
+
+fn main() ~ Console {
+    greet("world");
+    println!("<<VB-CASE>>");
+    greet("Vera");
+    println!("<<VB-CASE>>");
+}

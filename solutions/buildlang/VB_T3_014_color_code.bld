@@ -1,0 +1,33 @@
+// VB-T3-014: Color to RGB Code
+enum Color {
+    Red,
+    Green,
+    Blue,
+    Black,
+}
+
+fn color_code(code: i64) -> i64 {
+    let c = if code == 0 {
+        Color::Red
+    } else if code == 1 {
+        Color::Green
+    } else if code == 2 {
+        Color::Blue
+    } else {
+        Color::Black
+    };
+    match c {
+        Color::Red => 16711680,
+        Color::Green => 65280,
+        Color::Blue => 255,
+        Color::Black => 0,
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", color_code(0));
+    println!("{}", color_code(1));
+    println!("{}", color_code(2));
+    println!("{}", color_code(3));
+    println!("{}", color_code(-1));
+}

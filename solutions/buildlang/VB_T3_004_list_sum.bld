@@ -1,0 +1,19 @@
+// VB-T3-004: List Sum
+enum List {
+    Nil,
+    Cons(i64, Box<List>),
+}
+
+fn list_sum(lst: List) -> i64 {
+    match lst {
+        List::Nil => 0,
+        List::Cons(head, tail) => head + list_sum(*tail),
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", list_sum(List::Nil));
+    println!("{}", list_sum(List::Cons(7, Box::new(List::Nil))));
+    println!("{}", list_sum(List::Cons(1, Box::new(List::Cons(2, Box::new(List::Cons(3, Box::new(List::Nil))))))));
+    println!("{}", list_sum(List::Cons(10, Box::new(List::Cons(-3, Box::new(List::Cons(-7, Box::new(List::Nil))))))));
+}

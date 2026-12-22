@@ -1,0 +1,21 @@
+// VB-T3-011: Safe Divide
+enum DivResult {
+    OkDiv(i64),
+    DivByZero,
+}
+
+fn safe_divide(a: i64, b: i64) -> i64 {
+    let r = if b == 0 { DivResult::DivByZero } else { DivResult::OkDiv(a / b) };
+    match r {
+        DivResult::OkDiv(q) => q,
+        DivResult::DivByZero => -1,
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", safe_divide(10, 2));
+    println!("{}", safe_divide(7, 3));
+    println!("{}", safe_divide(10, 0));
+    println!("{}", safe_divide(0, 5));
+    println!("{}", safe_divide(-6, 3));
+}

@@ -1,0 +1,22 @@
+// VB-T5-003: Safe Division Exceptions
+enum DivOutcome {
+    DivOk(i64),
+    DivZero,
+}
+
+fn checked_div(a: i64, b: i64) -> DivOutcome {
+    if b == 0 { DivOutcome::DivZero } else { DivOutcome::DivOk(a / b) }
+}
+
+fn safe_div(a: i64, b: i64) -> i64 {
+    match checked_div(a, b) {
+        DivOutcome::DivOk(q) => q,
+        DivOutcome::DivZero => -1,
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", safe_div(10, 2));
+    println!("{}", safe_div(7, 0));
+    println!("{}", safe_div(0, 1));
+}

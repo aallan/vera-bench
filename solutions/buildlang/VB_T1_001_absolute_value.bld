@@ -1,0 +1,14 @@
+// VB-T1-001: Absolute Value
+fn absolute_value(x: i64) -> i64
+    ensures(result >= 0)
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() ~ Console {
+    println!("{}", absolute_value(0));
+    println!("{}", absolute_value(42));
+    println!("{}", absolute_value(-42));
+    println!("{}", absolute_value(1));
+    println!("{}", absolute_value(-1));
+}

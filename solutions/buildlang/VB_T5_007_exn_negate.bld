@@ -1,0 +1,13 @@
+// VB-T5-007: Exception on Negative
+fn safe_non_negative(x: i64) -> i64
+    ensures(result >= 0)
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() ~ Console {
+    println!("{}", safe_non_negative(5));
+    println!("{}", safe_non_negative(-3));
+    println!("{}", safe_non_negative(0));
+    println!("{}", safe_non_negative(100));
+}

@@ -1,0 +1,11 @@
+// VB-T1-006: Is Positive
+fn is_positive(x: i64) -> bool {
+    x > 0
+}
+
+fn main() ~ Console {
+    println!("{}", is_positive(5));
+    println!("{}", is_positive(-3));
+    println!("{}", is_positive(0));
+    println!("{}", is_positive(1));
+}

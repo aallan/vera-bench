@@ -47,7 +47,7 @@ from vera_bench.vera_wrapper import (
 console = Console()
 
 _FENCE_RE = re.compile(
-    r"```(?:vera|aver|ailang|ail|python|py|typescript|ts)?\s*\n(.*?)\n?```",
+    r"```(?:vera|aver|ailang|ail|buildlang|bld|build|python|py|typescript|ts)?\s*\n(.*?)\n?```",
     re.DOTALL,
 )
 
@@ -59,6 +59,7 @@ _CODE_EXT = {
     "typescript": "ts",
     "aver": "av",
     "ailang": "ail",
+    "buildlang": "bld",
 }
 
 
@@ -1347,6 +1348,250 @@ def _aver_literal(value) -> str:
     return str(value)
 
 
+def _strip_buildlang_main(code: str) -> str:
+    """Remove any top-level `fn main(...) { ... }` from BuildLang code."""
+    pattern = re.compile(r"(?m)^[ \t]*(?:pub[ \t]+)?fn[ \t]+main\b")
+    m = pattern.search(code)
+    if not m:
+        return code
+    start = m.start()
+    brace_open = code.find("{", m.end())
+    if brace_open < 0:
+        return code[:start]
+    depth = 0
+    in_str = False
+    i = brace_open
+    while i < len(code):
+        ch = code[i]
+        if in_str:
+            if ch == "\\" and i + 1 < len(code):
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        else:
+            if ch == '"':
+                in_str = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return (
+                        code[:start].rstrip() + "\n\n" + code[i + 1 :].lstrip()
+                    ).strip() + "\n"
+        i += 1
+    return code[:start]
+
+
+def _buildlang_literal(value: object, param_type: str = "") -> str:
+    """Convert a Python test-case value to a BuildLang literal expression."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return repr(value)
+    if isinstance(value, str):
+        escaped = (
+            value.replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("\n", "\\n")
+            .replace("\t", "\\t")
+        )
+        return f'"{escaped}"'
+    if isinstance(value, list):
+        elem_ty = (
+            "str"
+            if ("String" in param_type or (value and isinstance(value[0], str)))
+            else "i64"
+        )
+        pushes = " ".join(f"__v.push({_buildlang_literal(v)});" for v in value)
+        return f"{{ let mut __v: Vec<{elem_ty}> = Vec::new(); {pushes} __v }}".strip()
+    return str(value)
+
+
+def _evaluate_buildlang_code(
+    code: str,
+    problem: dict,
+    work_dir: Path,
+    attempt: int,
+) -> dict:
+    """Check, prove, and execute BuildLang code against test cases via buildc."""
+    from vera_bench.adt_render import build_buildlang_adt_printer
+    from vera_bench.vera_wrapper import parse_signature
+
+    entry_point = problem.get("entry_point", "")
+    test_cases = problem.get("test_cases", [])
+
+    result: dict = {
+        "check_pass": False,
+        "verify_pass": None,
+        "verify_tier1": 0,
+        "verify_tier3": 0,
+        "run_correct": None,
+        "tests_total": 0,
+        "tests_passed": 0,
+        "error_message": None,
+    }
+
+    safe_id = problem["id"].replace("-", "_")
+    run_env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
+    code_without_main = _strip_buildlang_main(code)
+
+    entry_re = re.compile(rf"(?m)^\s*(?:pub\s+)?fn\s+{re.escape(entry_point)}\b")
+    if not entry_re.search(code_without_main):
+        result["check_pass"] = False
+        result["error_message"] = (
+            f"LLM did not define entry point `{entry_point}` "
+            "(empty module or missing function definition)"
+        )
+        if test_cases:
+            result["tests_total"] = len(test_cases)
+            result["run_correct"] = False
+        return result
+
+    check_path = work_dir / f"{safe_id}_check_attempt{attempt}.bld"
+    check_path.write_text(code_without_main + "\n\nfn main() {}\n", encoding="utf-8")
+    try:
+        check_proc = subprocess.run(  # noqa: S603
+            ["buildc", "check", str(check_path)],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+            env=run_env,
+        )
+    except FileNotFoundError:
+        result["error_message"] = "buildc not found on PATH"
+        return result
+    except subprocess.TimeoutExpired:
+        result["error_message"] = "buildc check timed out"
+        return result
+
+    if check_proc.returncode != 0:
+        result["check_pass"] = False
+        result["error_message"] = (check_proc.stderr or check_proc.stdout)[:500]
+        if test_cases:
+            result["tests_total"] = len(test_cases)
+            result["run_correct"] = False
+        return result
+
+    result["check_pass"] = True
+
+    try:
+        prove_proc = subprocess.run(  # noqa: S603
+            ["buildc", "prove", str(check_path)],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+            env=run_env,
+        )
+        result["verify_pass"] = prove_proc.returncode == 0
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        result["verify_pass"] = False
+
+    if not test_cases:
+        result["run_correct"] = None
+        return result
+
+    try:
+        sig_params, sig_ret = parse_signature(problem.get("signature", ""))
+    except Unsupported:
+        sig_params, sig_ret = [], ""
+
+    result["tests_total"] = len(test_cases)
+    tests_passed = 0
+    last_run_error: str | None = None
+
+    for i, tc in enumerate(test_cases):
+        if not isinstance(tc, dict):
+            continue
+        args = tc.get("args", [])
+        expected = tc.get("expected")
+        try:
+            adt_args = _adt_call(problem, code_without_main, "buildlang", args)
+            printed = _adt_printed(problem, code_without_main, "buildlang", expected)
+            adt_printer = build_buildlang_adt_printer(problem, code_without_main)
+        except Unsupported as e:
+            result["run_correct"] = None
+            result["tests_total"] = 0
+            result["tests_passed"] = 0
+            result["error_message"] = f"test wrapper unavailable: {e}"
+            return result
+
+        if adt_args is not None:
+            args_str = adt_args
+        else:
+            p_types = list(sig_params) + [""] * max(0, len(args) - len(sig_params))
+            args_str = ", ".join(
+                _buildlang_literal(a, pt) for a, pt in zip(args, p_types)
+            )
+
+        call = f"{entry_point}({args_str})"
+        extra_helpers = ""
+        if grades_on_stdout(problem):
+            body = f"    {call};\n"
+        elif adt_printer is not None:
+            extra_helpers = "\n" + adt_printer + "\n"
+            body = f'    println!("{{}}", __vb_show_adt({call}));\n'
+        elif sig_ret.startswith("@Array"):
+            body = (
+                f"    let __res = {call};\n"
+                f'    let mut __s = "[";\n'
+                f"    let mut __i: usize = 0;\n"
+                f"    while __i < __res.len() {{\n"
+                f'        if __i > 0 {{ __s = __s + ", "; }}\n'
+                f'        __s = __s + format!("{{}}", __res[__i]);\n'
+                f"        __i = __i + 1;\n"
+                f"    }}\n"
+                f'    println!("{{}}", __s + "]");\n'
+            )
+        else:
+            body = f'    println!("{{}}", {call});\n'
+
+        test_file = (
+            f"{code_without_main}{extra_helpers}\nfn main() ~ Console {{\n{body}}}\n"
+        )
+        test_path = work_dir / f"{safe_id}_test{i}_attempt{attempt}.bld"
+        test_path.write_text(test_file, encoding="utf-8")
+
+        try:
+            run_proc = subprocess.run(  # noqa: S603
+                ["buildc", "run", str(test_path)],  # noqa: S607
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+                env=run_env,
+            )
+        except subprocess.TimeoutExpired:
+            if last_run_error is None:
+                last_run_error = _first_run_error(i, None, "buildc")
+            continue
+
+        if run_proc.returncode != 0:
+            if last_run_error is None:
+                last_run_error = _first_run_error(i, run_proc, "buildc")
+            continue
+
+        actual = run_proc.stdout.strip()
+        matched = (
+            actual == printed
+            if printed is not None
+            else _aver_output_matches(actual, expected)
+        )
+        if matched:
+            tests_passed += 1
+
+    result["tests_passed"] = tests_passed
+    result["run_correct"] = tests_passed == len(test_cases)
+    if last_run_error is not None and not result.get("error_message"):
+        result["error_message"] = last_run_error
+    return result
+
+
 def _aver_output_matches(actual: str, expected) -> bool:
     """Check if aver output matches expected, handling bool normalization."""
     from vera_bench.baseline_runner import _aver_output_matches as _match
@@ -1381,6 +1626,10 @@ def run_single_problem(
         from vera_bench.prompts import build_ailang_prompt
 
         prompt = build_ailang_prompt(problem, skill_md)
+    elif language == "buildlang":
+        from vera_bench.prompts import build_buildlang_prompt
+
+        prompt = build_buildlang_prompt(problem, skill_md)
     elif language == "python":
         prompt = build_python_prompt(problem)
     elif language == "typescript":
@@ -1429,6 +1678,8 @@ def run_single_problem(
         eval_result = _evaluate_aver_code(code, problem, work_dir, attempt=1)
     elif language == "ailang":
         eval_result = _evaluate_ailang_code(code, problem, work_dir, attempt=1)
+    elif language == "buildlang":
+        eval_result = _evaluate_buildlang_code(code, problem, work_dir, attempt=1)
     elif language == "python":
         eval_result = _evaluate_python_code(code, problem, work_dir, attempt=1)
     elif language == "typescript":
@@ -1462,7 +1713,10 @@ def run_single_problem(
     # not tooling errors like "aver not found" or timeouts)
     _err = eval_result.get("error_message") or ""
     _is_tooling_error = (
-        "aver not found" in _err or "ailang not found" in _err or "timed out" in _err
+        "aver not found" in _err
+        or "ailang not found" in _err
+        or "buildc not found" in _err
+        or "timed out" in _err
     )
     if (
         language == "aver"
@@ -1561,6 +1815,63 @@ def run_single_problem(
         fix_code = extract_code(fix_response.text)
         fix_code_path = store_code(code_dir, problem["id"], 2, language, fix_code)
         fix_eval = _evaluate_ailang_code(fix_code, problem, work_dir, attempt=2)
+
+        results.append(
+            ProblemResult(
+                problem_id=problem["id"],
+                model=fix_response.model,
+                language=language,
+                attempt=2,
+                input_tokens=fix_response.input_tokens,
+                output_tokens=fix_response.output_tokens,
+                cached_tokens=fix_response.cached_tokens,
+                wall_time_s=fix_response.wall_time_s,
+                timestamp=_now(),
+                bench_version=bench_version,
+                vera_version=vera_version,
+                code_path=fix_code_path,
+                **fix_eval,
+            )
+        )
+
+    if (
+        language == "buildlang"
+        and not eval_result["check_pass"]
+        and max_fix_attempts > 0
+        and not _is_tooling_error
+    ):
+        from vera_bench.prompts import build_buildlang_fix_prompt
+
+        fix_prompt = build_buildlang_fix_prompt(
+            code, eval_result.get("error_message", ""), skill_md
+        )
+        try:
+            fix_response = client.complete(
+                system=fix_prompt["system"],
+                user=fix_prompt["user"],
+                max_tokens=max_tokens,
+            )
+        except AuthError:
+            raise
+        except Exception as e:
+            results.append(
+                ProblemResult(
+                    problem_id=problem["id"],
+                    model=llm_response.model,
+                    language=language,
+                    attempt=2,
+                    check_pass=False,
+                    error_message=f"Fix API error: {e}",
+                    timestamp=_now(),
+                    bench_version=bench_version,
+                    vera_version=vera_version,
+                )
+            )
+            return results
+
+        fix_code = extract_code(fix_response.text)
+        fix_code_path = store_code(code_dir, problem["id"], 2, language, fix_code)
+        fix_eval = _evaluate_buildlang_code(fix_code, problem, work_dir, attempt=2)
 
         results.append(
             ProblemResult(

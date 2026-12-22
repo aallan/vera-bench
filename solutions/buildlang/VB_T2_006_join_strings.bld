@@ -1,0 +1,27 @@
+// VB-T2-006: Join Strings
+fn join_strings(arr: Vec<str>, sep: str) -> str {
+    let mut out = "";
+    let mut i: usize = 0;
+    while i < arr.len() {
+        if i > 0 {
+            out = out + sep;
+        }
+        out = out + arr[i];
+        i = i + 1;
+    }
+    out
+}
+
+fn main() ~ Console {
+    let mut v0: Vec<str> = Vec::new();
+    v0.push("a"); v0.push("b"); v0.push("c");
+    println!("{}", join_strings(v0, "-"));
+    let mut v1: Vec<str> = Vec::new();
+    v1.push("solo");
+    println!("{}", join_strings(v1, ","));
+    let v2: Vec<str> = Vec::new();
+    println!("{}", join_strings(v2, ","));
+    let mut v3: Vec<str> = Vec::new();
+    v3.push("x"); v3.push("y");
+    println!("{}", join_strings(v3, ""));
+}

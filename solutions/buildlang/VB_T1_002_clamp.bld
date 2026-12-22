@@ -1,0 +1,19 @@
+// VB-T1-002: Clamp
+fn clamp_to_range(value: i64, lo: i64, hi: i64) -> i64
+    requires(lo <= hi)
+{
+    if value < lo {
+        lo
+    } else if value > hi {
+        hi
+    } else {
+        value
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", clamp_to_range(50, 0, 100));
+    println!("{}", clamp_to_range(-5, 0, 100));
+    println!("{}", clamp_to_range(150, 0, 100));
+    println!("{}", clamp_to_range(0, 0, 0));
+}

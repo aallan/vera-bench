@@ -1,0 +1,21 @@
+// VB-T3-015: Either Select
+enum MyEither {
+    MyLeft(i64),
+    MyRight(i64),
+}
+
+fn either_select(a: i64, b: i64, selector: i64) -> i64 {
+    let e = if selector > 0 { MyEither::MyLeft(a) } else { MyEither::MyRight(b) };
+    match e {
+        MyEither::MyLeft(v) => v,
+        MyEither::MyRight(v) => v,
+    }
+}
+
+fn main() ~ Console {
+    println!("{}", either_select(10, 20, 1));
+    println!("{}", either_select(10, 20, 0));
+    println!("{}", either_select(10, 20, -5));
+    println!("{}", either_select(42, 99, 100));
+    println!("{}", either_select(0, 0, 1));
+}

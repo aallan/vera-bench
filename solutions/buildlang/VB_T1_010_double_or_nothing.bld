@@ -1,0 +1,13 @@
+// VB-T1-010: Double or Nothing
+fn double_or_nothing(x: i64) -> i64
+    ensures(result >= 0)
+{
+    if x > 0 { x * 2 } else { 0 }
+}
+
+fn main() ~ Console {
+    println!("{}", double_or_nothing(5));
+    println!("{}", double_or_nothing(0));
+    println!("{}", double_or_nothing(-3));
+    println!("{}", double_or_nothing(1));
+}

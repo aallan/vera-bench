@@ -34,7 +34,12 @@ def version_slug(version: str) -> str:
 #: The compiler that grades each language, whose version a target's name
 #: records. Python and TypeScript need no compiler of ours, so they are
 #: absent here and their names carry no compiler segment.
-GRADING_COMPILER = {"vera": "vera", "aver": "aver", "ailang": "ailang"}
+GRADING_COMPILER = {
+    "vera": "vera",
+    "aver": "aver",
+    "ailang": "ailang",
+    "buildlang": "buildc",
+}
 
 
 def compiler_segment(language: str, version: str | None) -> str | None:
@@ -80,6 +85,7 @@ def result_filename(
     vera_version: str | None = None,
     aver_version: str | None = None,
     ailang_version: str | None = None,
+    buildlang_version: str | None = None,
 ) -> str:
     """The JSONL filename `vera-bench run` writes for one target.
 
@@ -101,6 +107,7 @@ def result_filename(
         "vera": vera_version,
         "aver": aver_version,
         "ailang": ailang_version,
+        "buildlang": buildlang_version,
     }.get(language)
     segment = compiler_segment(language, version)
     if segment:
@@ -130,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--vera-version")
     ap.add_argument("--aver-version")
     ap.add_argument("--ailang-version")
+    ap.add_argument("--buildlang-version")
     a = ap.parse_args(argv)
     print(
         result_filename(
@@ -140,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
             a.vera_version,
             a.aver_version,
             a.ailang_version,
+            a.buildlang_version,
         )
     )
     return 0

@@ -1,0 +1,12 @@
+// VB-T1-004: Maximum of Two
+fn max_of_two(a: i64, b: i64) -> i64 {
+    if a >= b { a } else { b }
+}
+
+fn main() ~ Console {
+    println!("{}", max_of_two(3, 7));
+    println!("{}", max_of_two(7, 3));
+    println!("{}", max_of_two(5, 5));
+    println!("{}", max_of_two(-1, -5));
+    println!("{}", max_of_two(0, 0));
+}

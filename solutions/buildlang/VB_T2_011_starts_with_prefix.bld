@@ -1,0 +1,12 @@
+// VB-T2-011: Starts With Prefix
+fn starts_with_prefix(haystack: str, prefix: str) -> bool {
+    haystack.starts_with(prefix)
+}
+
+fn main() ~ Console {
+    println!("{}", starts_with_prefix("hello", "hel"));
+    println!("{}", starts_with_prefix("hello", "world"));
+    println!("{}", starts_with_prefix("", ""));
+    println!("{}", starts_with_prefix("abc", "abcd"));
+    println!("{}", starts_with_prefix("abc", ""));
+}
